@@ -7,13 +7,13 @@ from tqdm import tqdm
 def Run(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres, Fichier_resultats):
     
     "Récupération des données d'entrée"
-    os.chdir(dossier+'\\Inputs')
+    os.chdir(os.path.join(dossier, 'Inputs'))
     dossier_entrees = os.getcwd()
     os.chdir(dossier)
 
-    entrees = pd.read_excel(dossier_entrees+'\\'+Fichier_entrees)
-    df_SST=pd.read_excel(dossier_entrees+'\\'+Donnees_SST)
-    df_Tubes=pd.read_excel(dossier_entrees+'\\'+Fichier_Tubes)
+    entrees = pd.read_excel(os.path.join(dossier_entrees, Fichier_entrees))
+    df_SST=pd.read_excel(os.path.join(dossier_entrees, Donnees_SST))
+    df_Tubes=pd.read_excel(os.path.join(dossier_entrees, Fichier_Tubes))
     temps_simu = len(np.array(entrees))
     Input = np.array(entrees) # Import des données d'entrée : Temperature extérieure, appels de puissance
     Infos_SST = np.array(df_SST)
@@ -222,7 +222,8 @@ def Run(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres, Fichie
     # print("Le taux d'inconfort dans les SST est respectivement de ",Inconfort_0,",",Inconfort_1, ",", Inconfort_2,",",Inconfort_3,",",Inconfort_4,",",Inconfort_5,",",Inconfort_6,",",Inconfort_7,"heures")
         
     "Sauvegarde des résultats"
-    os.chdir(dossier+'\\Outputs')
+    os.makedirs(os.path.join(dossier, 'Outputs'), exist_ok=True)
+    os.chdir(os.path.join(dossier, 'Outputs'))
     outputs = pd.DataFrame({"Text (°C)": Input[:,1],"T° départ réseau (°C)": T_cons_prod[:], "T° retour réseau (°C)": T_res_ret[:], " Puissance geothermie (W)" : P_geo[1:], " Puissance gaz (W)" : P_gaz[1:], \
                         "Tp_in_SST1 (°C)" : Sorties_SST[0][:,0], "Tp_out_SST1 (°C)" : Sorties_SST[1][:,0], "Débit primaire_SST1 (kg/s)" : Sorties_SST[2][:,0], "Température de consigne_SST1 (°C)":Sorties_SST[3][:,0], "Ts_out_SST1 (°C)" : Sorties_SST[4][:,0], "Puissance_SST1 (kW)":Sorties_SST[5][:,0],"Ouverture_vanne_SST1 (%)":Sorties_SST[6][:,0], "Indicateur d'inconfort potentiel":Sorties_SST[7][:,0],\
                         "Tp_in_SST2 (°C)" : Sorties_SST[0][:,1], "Tp_out_SST2 (°C)" : Sorties_SST[1][:,1], "Débit primaire_SST2 (kg/s)" : Sorties_SST[2][:,1], "Température de consigne_SST2 (°C)":Sorties_SST[3][:,1], "Ts_out_SST2 (°C)" : Sorties_SST[4][:,1], "Puissance_SST2 (kW)":Sorties_SST[5][:,1],"Ouverture_vanne_SST2 (%)":Sorties_SST[6][:,1],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,1],\
@@ -243,13 +244,13 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
     
     "Récupération des données d'entrée"
     print("Lecture des données d'entrée")
-    os.chdir(dossier+'\\Inputs')
+    os.chdir(os.path.join(dossier, 'Inputs'))
     dossier_entrees = os.getcwd()
     os.chdir(dossier)
 
-    entrees = pd.read_excel(dossier_entrees+'\\'+Fichier_entrees)
-    df_SST=pd.read_excel(dossier_entrees+'\\'+Donnees_SST)
-    df_Tubes=pd.read_excel(dossier_entrees+'\\'+Fichier_Tubes)
+    entrees = pd.read_excel(os.path.join(dossier_entrees, Fichier_entrees))
+    df_SST=pd.read_excel(os.path.join(dossier_entrees, Donnees_SST))
+    df_Tubes=pd.read_excel(os.path.join(dossier_entrees, Fichier_Tubes))
     temps_simu = len(np.array(entrees))
     Input = np.array(entrees) # Import des données d'entrée : Temperature extérieure, appels de puissance
     Infos_SST = np.array(df_SST)
@@ -348,7 +349,6 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
     Y_ouv_SST = np.ones((temps_simu_dt,Nb_SST))*0.5
     EcartT = np.zeros((temps_simu_dt,Nb_SST))
     T_res_ret = []
-    P_non_fournie = np.zeros((temps_simu_dt,Nb_SST))
 
     Text = np.interp((np.arange(0,temps_simu,dt)),np.linspace(0,temps_simu-1,temps_simu),Input[:,1])   
 
@@ -381,15 +381,14 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
             BB[SST[i].NodeOut] = -SST[i].State[n][4]                              #Débit coté primaire 
             Mp_vector[i+1] = SST[i].State[n][4]                              #Débit coté primaire 
             T_SST_out[i] = SST[i].State[n][3]                                #Température sortie primaire SST
-            Tp_in_SST[n,i] = np.round(NOEUDS[SST[i].NodeIn].State[n][0],decimals=1)
-            Tp_out_SST[n,i] = np.round(SST[i].State[n][3],decimals=1)                         #Température sortie primaire SST
-            Mp_SST[n,i] = np.round(SST[i].State[n][4],decimals=2)                                 #Débit côté primaire SST
-            Ts_out_SST[n,i] = np.round(SST[i].State[n][2],decimals=1)                            #Température sortie secondaire SST
-            Tcons_SST[n,i] = np.round(SST[i].State[n][1],decimals=1)
-            P_out_SST[n,i] = np.round(SST[i].State[n][0],decimals=11)
-            Y_ouv_SST[n,i] = np.round(SST[i].State[n][10],decimals=3)
-            EcartT[n,i] = np.round(SST[i].State[n][6],decimals=3)
-            P_non_fournie[n,i] = np.clip(0, P_appelee[n,i], P_appelee[n,i] - P_out_SST[n,i])
+            Tp_in_SST[n,i] = NOEUDS[SST[i].NodeIn].State[n][0]
+            Tp_out_SST[n,i] = SST[i].State[n][3]                         #Température sortie primaire SST
+            Mp_SST[n,i] = SST[i].State[n][4]                                 #Débit côté primaire SST
+            Ts_out_SST[n,i] = SST[i].State[n][2]                            #Température sortie secondaire SST
+            Tcons_SST[n,i] = SST[i].State[n][1]
+            P_out_SST[n,i] = SST[i].State[n][0]
+            Y_ouv_SST[n,i] = SST[i].State[n][10]
+            EcartT[n,i] = SST[i].State[n][6]
 
         Mp_vector[Nb_SST] = Mp_vector.sum() # calcul du débit total du réseau
         BB[0]=-Mp_vector[Nb_SST]
@@ -403,7 +402,7 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
         "Calcul des tuyaux"
         T_tube_out = np.zeros(Nb_tubes)
         for i in range(Nb_tubes):
-            TUBES[i].Run(NOEUDS[TUBES[i].NodeIn].State[n][0], Mp_tubes[i], n, Delta_t, Tsol)
+            TUBES[i].Run(NOEUDS[TUBES[i].NodeIn].State[n][0], Mp_tubes[i], n, Delta_t*dt, Tsol) # durée d'un pas de calcul : Delta_t*dt minutes
             NOEUDS[TUBES[i].NodeOut].State[n+1][0]=TUBES[i].State[n+1][0]
             T_tube_out [i] = TUBES[i].State[n+1][0]
 
@@ -443,7 +442,18 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
         T_cons_prod.append(np.round(Prod_chaleur[3],1)) # Calcul Température de consigne réseau
         T_geo_out.append(np.round(Prod_chaleur[4],1)) # Calcul Température sortie echangeur geothermie
         T_res_ret.append(np.round(NOEUDS[-1].State[n+1][0],1))
-  
+
+    "Arrondi des sorties des SST (en une seule fois, après la boucle de calcul)"
+    Tp_in_SST = np.round(Tp_in_SST,decimals=1)
+    Tp_out_SST = np.round(Tp_out_SST,decimals=1)
+    Mp_SST = np.round(Mp_SST,decimals=2)
+    Ts_out_SST = np.round(Ts_out_SST,decimals=1)
+    Tcons_SST = np.round(Tcons_SST,decimals=1)
+    P_out_SST = np.round(P_out_SST,decimals=11)
+    Y_ouv_SST = np.round(Y_ouv_SST,decimals=3)
+    EcartT = np.round(EcartT,decimals=3)
+    P_non_fournie = np.clip(P_appelee - P_out_SST, 0, P_appelee)
+
     "Sorties"
     print("Post-processing et sauvegarde")
     Part_geo = np.sum(P_geo)
@@ -467,7 +477,7 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
         P_out_SST_red[:,i] = np.interp(np.linspace(0, temps_simu_dt,temps_simu), np.arange(0, temps_simu_dt,1),P_out_SST[:,i])
         Y_ouv_SST_red[:,i] = np.interp(np.linspace(0, temps_simu_dt,temps_simu), np.arange(0, temps_simu_dt,1),Y_ouv_SST[:,i])
         EcartT_red[:,i]= np.interp(np.linspace(0, temps_simu_dt,temps_simu), np.arange(0, temps_simu_dt,1),EcartT[:,i])
-        E_non_fournie[i] = np.round(np.sum(P_non_fournie[:,i])*60/(10*dt),1)
+        E_non_fournie[i] = np.round(np.sum(P_non_fournie[:,i])*Delta_t*dt/60/1000,1) # W sur des pas de Delta_t*dt minutes -> kWh
 
     Sorties_SST = (Tp_in_SST_red, Tp_out_SST_red, Mp_SST_red, Tcons_SST_red, Ts_out_SST_red, P_out_SST_red, Y_ouv_SST_red, EcartT_red, )
     T_cons_prod_red = np.interp(np.linspace(0, temps_simu_dt,temps_simu), np.arange(0, temps_simu_dt,1),T_cons_prod)
@@ -487,16 +497,19 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
     print("Sauvegarde des résultats")
 
     "Sauvegarde des résultats"
-    os.chdir(dossier+'\\Outputs')
-    outputs = pd.DataFrame({"Text (°C)": Input[:,1],"T° départ réseau (°C)": T_cons_prod_red[:], "T° retour réseau (°C)": T_res_ret_red[:], " Puissance geothermie (W)" : P_geo_red[:], " Puissance gaz (W)" : P_gaz_red[:], \
-                        "Tp_in_SST1 (°C)" : Sorties_SST[0][:,0], "Tp_out_SST1 (°C)" : Sorties_SST[1][:,0], "Débit primaire_SST1 (kg/s)" : Sorties_SST[2][:,0], "Température de consigne_SST1 (°C)":Sorties_SST[3][:,0], "Ts_out_SST1 (°C)" : Sorties_SST[4][:,0], "Puissance_SST1 (kW)":Sorties_SST[5][:,0],"Ouverture_vanne_SST1 (%)":Sorties_SST[6][:,0], "Indicateur d'inconfort potentiel":Sorties_SST[7][:,0],\
-                        "Tp_in_SST2 (°C)" : Sorties_SST[0][:,1], "Tp_out_SST2 (°C)" : Sorties_SST[1][:,1], "Débit primaire_SST2 (kg/s)" : Sorties_SST[2][:,1], "Température de consigne_SST2 (°C)":Sorties_SST[3][:,1], "Ts_out_SST2 (°C)" : Sorties_SST[4][:,1], "Puissance_SST2 (kW)":Sorties_SST[5][:,1],"Ouverture_vanne_SST2 (%)":Sorties_SST[6][:,1],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,1],\
-                        "Tp_in_SST3 (°C)" : Sorties_SST[0][:,2], "Tp_out_SST3 (°C)" : Sorties_SST[1][:,2], "Débit primaire_SST3 (kg/s)" : Sorties_SST[2][:,2], "Température de consigne_SST3 (°C)":Sorties_SST[3][:,2], "Ts_out_SST3 (°C)" : Sorties_SST[4][:,2], "Puissance_SST3 (kW)":Sorties_SST[5][:,2],"Ouverture_vanne_SST3 (%)":Sorties_SST[6][:,2],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,2],\
-                        "Tp_in_SST4 (°C)" : Sorties_SST[0][:,3], "Tp_out_SST4 (°C)" : Sorties_SST[1][:,3], "Débit primaire_SST4 (kg/s)" : Sorties_SST[2][:,3], "Température de consigne_SST4 (°C)":Sorties_SST[3][:,3], "Ts_out_SST4 (°C)" : Sorties_SST[4][:,3], "Puissance_SST4 (kW)":Sorties_SST[5][:,3],"Ouverture_vanne_SST4 (%)":Sorties_SST[6][:,3],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,3],\
-                        "Tp_in_SST5 (°C)" : Sorties_SST[0][:,4], "Tp_out_SST5 (°C)" : Sorties_SST[1][:,4], "Débit primaire_SST5 (kg/s)" : Sorties_SST[2][:,4], "Température de consigne_SST5 (°C)":Sorties_SST[3][:,4], "Ts_out_SST5 (°C)" : Sorties_SST[4][:,4], "Puissance_SST5 (kW)":Sorties_SST[5][:,4],"Ouverture_vanne_SST5 (%)":Sorties_SST[6][:,4],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,4],\
-                        "Tp_in_SST6 (°C)" : Sorties_SST[0][:,5], "Tp_out_SST6 (°C)" : Sorties_SST[1][:,5], "Débit primaire_SST6 (kg/s)" : Sorties_SST[2][:,5], "Température de consigne_SST6 (°C)":Sorties_SST[3][:,5], "Ts_out_SST6 (°C)" : Sorties_SST[4][:,5], "Puissance_SST6 (kW)":Sorties_SST[5][:,5],"Ouverture_vanne_SST6 (%)":Sorties_SST[6][:,5],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,5],\
-                        "Tp_in_SST7 (°C)" : Sorties_SST[0][:,6], "Tp_out_SST7 (°C)" : Sorties_SST[1][:,6], "Débit primaire_SST7 (kg/s)" : Sorties_SST[2][:,6], "Température de consigne_SST7 (°C)":Sorties_SST[3][:,6], "Ts_out_SST7 (°C)" : Sorties_SST[4][:,6], "Puissance_SST7 (kW)":Sorties_SST[5][:,6],"Ouverture_vanne_SST7 (%)":Sorties_SST[6][:,6],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,6],\
-                        "Tp_in_SST8 (°C)" : Sorties_SST[0][:,7], "Tp_out_SST8 (°C)" : Sorties_SST[1][:,7], "Débit primaire_SST8 (kg/s)" : Sorties_SST[2][:,7], "Température de consigne_SST8 (°C)":Sorties_SST[3][:,7], "Ts_out_SST8 (°C)" : Sorties_SST[4][:,7], "Puissance_SST8 (kW)":Sorties_SST[5][:,7],"Ouverture_vanne_SST8 (%)":Sorties_SST[6][:,7],"Indicateur d'inconfort potentiel":Sorties_SST[7][:,7],})
+    os.makedirs(os.path.join(dossier, 'Outputs'), exist_ok=True)
+    os.chdir(os.path.join(dossier, 'Outputs'))
+    outputs = pd.DataFrame({"Text (°C)": Input[:,1],"T° départ réseau (°C)": T_cons_prod_red[:], "T° retour réseau (°C)": T_res_ret_red[:], " Puissance geothermie (W)" : P_geo_red[:], " Puissance gaz (W)" : P_gaz_red[:]})
+    for i in range(Nb_SST):
+        k = i+1
+        outputs["Tp_in_SST%d (°C)" %k] = Sorties_SST[0][:,i]
+        outputs["Tp_out_SST%d (°C)" %k] = Sorties_SST[1][:,i]
+        outputs["Débit primaire_SST%d (kg/s)" %k] = Sorties_SST[2][:,i]
+        outputs["Température de consigne_SST%d (°C)" %k] = Sorties_SST[3][:,i]
+        outputs["Ts_out_SST%d (°C)" %k] = Sorties_SST[4][:,i]
+        outputs["Puissance_SST%d (kW)" %k] = Sorties_SST[5][:,i]
+        outputs["Ouverture_vanne_SST%d (%%)" %k] = Sorties_SST[6][:,i]
+        outputs["Indicateur d'inconfort potentiel_SST%d" %k] = Sorties_SST[7][:,i]
 
     outputs.to_excel(Fichier_resultats)
     os.chdir(dossier)
@@ -507,6 +520,6 @@ def Run_discret(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes, parametres
     print("L'énergie délivrée est de ", np.round((Part_gaz+Part_geo)/6000,1), "MWh")
     print("Le taux d'énergies renouvelables est de ", np.round(100*Part_geo/(Part_geo+Part_gaz),1)," %")
     print("Les pertes en conduite s'élèvent à ",np.round(pertes,1)," % de la puissance totale délivrée")
-    print("L'énergie non-fournie par les SST est respectivement de ",E_non_fournie[0],"kWh,",E_non_fournie[1], "kWh,",E_non_fournie[2],"kWh,",E_non_fournie[3],"kWh,",E_non_fournie[4],"kWh,",E_non_fournie[5],"kWh,",E_non_fournie[6],"kWh,",E_non_fournie[7],"kWh")
+    print("L'énergie non-fournie par les SST est respectivement de", ", ".join("%s kWh" % E for E in E_non_fournie))
 
     return P_geo_red, P_gaz_red, T_cons_prod_red, T_res_ret_red, Sorties_SST, Input, temps_simu

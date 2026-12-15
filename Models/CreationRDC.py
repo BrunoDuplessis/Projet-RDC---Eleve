@@ -10,16 +10,16 @@ import numpy as np
 
 def CreationRDC(dossier, Fichier_entrees, Donnees_SST, Fichier_Tubes):
     "Récupération des données réseau"
-    os.chdir(dossier+'\\Entrées')
+    os.chdir(os.path.join(dossier, 'Inputs'))
     dossier_entrees = os.getcwd()
     Fichier_entrees = 'Entrees_Albi23_short.xlsx'
     Donnees_SST = 'DonneesSST_Albi23.xlsx'
     Fichier_Tubes = 'DonneesReseau_Albi23.xlsx'
     os.chdir(dossier)
     
-    entrees = pd.read_excel(dossier_entrees+'\\'+Fichier_entrees)
-    df_SST=pd.read_excel(dossier_entrees+'\\'+Donnees_SST)
-    df_Tubes=pd.read_excel(dossier_entrees+'\\'+Fichier_Tubes)
+    entrees = pd.read_excel(os.path.join(dossier_entrees, Fichier_entrees))
+    df_SST=pd.read_excel(os.path.join(dossier_entrees, Donnees_SST))
+    df_Tubes=pd.read_excel(os.path.join(dossier_entrees, Fichier_Tubes))
     
     Input = np.array(entrees) # Import des données d'entrée : Temperature extérieure, appels de puissance
     Infos_SST = np.array(df_SST)

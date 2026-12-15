@@ -13,7 +13,7 @@ import sys
 import matplotlib.pyplot as plt
 
 dossier = os.getcwd()
-sys.path.append(dossier+'\\Modèles')
+sys.path.append(os.path.join(dossier, 'Models'))
 import SimulationReseau
 
 "Input files loading"

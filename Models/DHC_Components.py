@@ -5,7 +5,7 @@ Created on Tue Dec 27 10:00:27 2022
 @author: Bruno Duplessis, Antoine Fabre
 """
 import numpy as np
-from math import exp, pi
+from math import exp, pi, log
 
 "Constantes"
 Cp= 4180 # Capacité calorifique eau (kg/m3)
@@ -112,48 +112,67 @@ class TuyauPF:
               
         "Etat du tube : température en sortie, débit, pertes de charge "
         self.State = np.zeros((temps_simulation+1,3))
-        self.State[0]=[50, self.Mtub_nom, self.Delta_p_nom]            #Initialisation du tube 
-        
+        self.State[0]=[50, self.Mtub_nom, self.Delta_p_nom]            #Initialisation du tube
+
+        "Initialisation du maillage du tuyau (conservé d'un pas de temps à l'autre)"
+        "Les tranches sont stockées dans des listes Python, plus rapides que numpy pour quelques éléments"
+        N=int(self.Long/10)      #Nombre initial de volumes dans le tuyau
+        ln_iso = log(( 2 * self.e_iso + self.D_tube) / self.D_tube)
+        self.L_vol = [self.Long/N]*N                                                      # longueur de chaque volume
+        self.T_vol = [50.0]*N                                                             # Température de chaque volume
+        self.M_vol = [Rho*Cp*pi * self.D_tube**2 / 4 * L for L in self.L_vol]            # Masse thermique de chaque volume
+        self.R_vol = [ln_iso/(2 * pi *self.Lambda_iso * L) for L in self.L_vol]           # Résistance thermique de chaque volume
+
     def Run(self, T_in, M_tub, temps, Delta_temps,Tsol):
-        " Input :  Température d'entrée, Débit, Temps(indice), pas de temps des entrées"
-       
+        " Input :  Température d'entrée, Débit, Temps(indice), durée du pas de temps (en minutes)"
+
         "paramètres du schéma numérique de résolution du modèle"
         delta_t = 1 # pas de temps de calcul en minutes
-        N=int(self.Long/10)      #Nombre initial de volumes dans le tuyau
         nb_dt = int(Delta_temps/delta_t)
-        dt = 60*delta_t        #conversation pas de temps de calcul en secondes 
-        
-        "Initialisation du maillage du tuyau"
-        L_vol = np.ones(N)*self.Long/N                                                          # longueur de chaque volume 
-        T_vol=np.ones(N)*50                                                                     # Température de chaque volume
-        M_vol=np.ones(N)*Rho*Cp*pi * self.D_tube**2 / 4 * L_vol                                 # Masse thermique de chaque volume 
-        R_vol = np.log(( 2 * self.e_iso + self.D_tube) / self.D_tube)/(2 * pi *self.Lambda_iso * L_vol)   # Résistance thermique de chaque volume
+        dt = 60*delta_t        #conversation pas de temps de calcul en secondes
+        ln_iso = log(( 2 * self.e_iso + self.D_tube) / self.D_tube)
+
+        "Maillage du tuyau à la fin du pas de temps précédent"
+        L_vol = self.L_vol
+        T_vol = self.T_vol
+        M_vol = self.M_vol
+        R_vol = self.R_vol
 
         if M_tub==0:
             M_tub=0.0001
-        
+
         for k in range(nb_dt):
-            M_0 = np.array([Cp*M_tub*dt])
-            T_0 = np.array([T_in])
-            L_0 = np.array([M_tub*dt/(Rho*pi*(self.D_tube/2)**2)])            
+            "Entrée d'une nouvelle tranche d'eau à T_in et refroidissement des tranches présentes vers la température du sol"
+            M_0 = Cp*M_tub*dt
+            L_0 = M_tub*dt/(Rho*pi*(self.D_tube/2)**2)
+            T_vol2 = [T_in] + [T*(1-dt/(R*M)) + dt/(R*M)*Tsol for T, R, M in zip(T_vol, R_vol, M_vol)]
+            L_vol2 = [L_0] + L_vol
+            M_vol2 = [M_0] + M_vol
 
-            T_vol2 = np.concatenate((T_0,T_vol*(1-dt/(R_vol*M_vol)) + dt/(R_vol*M_vol)*Tsol))
-            L_vol2 = np.concatenate((L_0,L_vol))
-            M_vol2 = np.concatenate((M_0,M_vol))
-
-            L_vol3 = np.concatenate((L_vol2[np.cumsum(L_vol2)<self.Long],np.array([self.Long-np.sum(L_vol2[np.cumsum(L_vol2)<self.Long])])))
-            T_vol3 = np.resize(T_vol2,np.shape(L_vol3))
-            M_vol3 = Rho*Cp*pi * self.D_tube**2 / 4 *L_vol3
-            M_vol22 = np.copy(M_vol3)
-            M_vol22.resize(np.shape(M_vol2),refcheck=False)
+            "Tranches restant dans le tuyau (longueur cumulée < Long), puis reliquat de la tranche qui déborde"
+            L_vol3 = []
+            L_cumul = 0
+            for L in L_vol2:
+                L_cumul += L
+                if L_cumul < self.Long:
+                    L_vol3.append(L)
+            L_vol3.append(self.Long - sum(L_vol3))
+            T_vol3 = [T_vol2[i % len(T_vol2)] for i in range(len(L_vol3))]
+            M_vol3 = [Rho*Cp*pi * self.D_tube**2 / 4 * L for L in L_vol3]
+            M_vol22 = (M_vol3 + [0]*len(M_vol2))[:len(M_vol2)]      # masses restant dans le tuyau, alignées sur M_vol2
 
             T_vol = T_vol3
             L_vol = L_vol3
             M_vol = M_vol3
-            R_vol = np.log(( 2 * self.e_iso + self.D_tube) / self.D_tube)/(2 * pi *self.Lambda_iso * L_vol)
-    
-        Tout = np.sum((M_vol2-M_vol22)*T_vol2)/np.sum(M_vol2-M_vol22)
-        
+            R_vol = [ln_iso/(2 * pi *self.Lambda_iso * L) for L in L_vol]
+
+        "Température de sortie : moyenne de l'eau sortie du tuyau au dernier pas de calcul"
+        M_sortie = [M2 - M22 for M2, M22 in zip(M_vol2, M_vol22)]
+        Tout = sum(M*T for M, T in zip(M_sortie, T_vol2))/sum(M_sortie)
+
+        "Sauvegarde du maillage pour le pas de temps suivant"
+        self.L_vol, self.T_vol, self.M_vol, self.R_vol = L_vol, T_vol, M_vol, R_vol
+
         "Calcul des pertes de charges"
         Re = M_tub * self.D_tube**2 /( 3.14 * Nu ) # Calcul du nombre de Reynolds
         if Re <2000 : # Calcule du coefficient de pertes thermiques       
